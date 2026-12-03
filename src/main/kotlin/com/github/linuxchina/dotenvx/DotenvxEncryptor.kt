@@ -1,6 +1,7 @@
 package com.github.linuxchina.dotenvx
 
 import com.github.linuxchina.dotenvx.commands.GlobalKeyStore
+import com.intellij.openapi.project.guessProjectDir
 import com.intellij.psi.PsiFile
 import io.github.cdimascio.dotenv.Dotenv
 import io.github.cdimascio.ecies.Ecies
@@ -112,7 +113,21 @@ object DotenvxEncryptor {
         }
     }
 
-    fun getDotenvxPrivateKey(projectDir: String, profileName: String?, publicKeyHex: String?): String? {
+    fun getDotenvxPrivateKey(file: PsiFile, publicKeyHex: String?): String? {
+        val directory = file.virtualFile?.takeIf { it.isInLocalFileSystem }?.parent?.path
+        val project = file.project
+        val directories = listOfNotNull(directory, project.basePath, project.guessProjectDir()?.path).distinct()
+        return getDotenvxPrivateKey(directories, getProfileName(file.name.lowercase()), publicKeyHex)
+    }
+
+    fun getDotenvxPrivateKey(projectDir: String, profileName: String?, publicKeyHex: String?): String? =
+        getDotenvxPrivateKey(listOf(projectDir), profileName, publicKeyHex)
+
+    private fun getDotenvxPrivateKey(
+        directories: List<String>,
+        profileName: String?,
+        publicKeyHex: String?
+    ): String? {
         // check keys cache
         if (publicKeyHex != null && keysCache.contains(publicKeyHex)) {
             return keysCache[publicKeyHex]
@@ -132,24 +147,16 @@ object DotenvxEncryptor {
         // load from environment variables
         var privateKeyEnvName = "DOTENV_PRIVATE_KEY"
         if (!profileName.isNullOrEmpty()) {
-            privateKeyEnvName = "DOTENV_PRIVATE_KEY_" + profileName.uppercase(Locale.getDefault())
+            privateKeyEnvName = "DOTENV_PRIVATE_KEY_" + profileName.uppercase(Locale.ROOT)
         }
         var privateKey = System.getenv(privateKeyEnvName)
         // load from .env.keys file
         if (privateKey == null || privateKey.isEmpty()) {
-            if (Files.exists(Paths.get(projectDir, ".env.keys"))) { // Check in the project's directory
-                val keysEnv = Dotenv.configure().directory(projectDir).filename(".env.keys").load()
+            for (directory in (directories + System.getProperty("user.home")).distinct()) {
+                if (!Files.isRegularFile(Paths.get(directory, ".env.keys"))) continue
+                val keysEnv = Dotenv.configure().directory(directory).filename(".env.keys").load()
                 privateKey = keysEnv.get(privateKeyEnvName)
-            } else if (Files.exists(
-                    Paths.get(
-                        System.getProperty("user.home"),
-                        ".env.keys"
-                    )
-                )
-            ) { // Check in the user's home directory
-                val keysEnv =
-                    Dotenv.configure().directory(System.getProperty("user.home")).filename(".env.keys").load()
-                privateKey = keysEnv.get(privateKeyEnvName)
+                if (!privateKey.isNullOrEmpty()) break
             }
         }
         privateKey = trimPrivateKey(privateKey)
