@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-12
+
+### Added
+
+- Resolve dotenvx keys in multi-module projects
+
 ## [0.1.25] - 2026-09-01
 
 ### Added
