@@ -4,7 +4,6 @@ import com.github.linuxchina.dotenvx.DotenvxEncryptor
 import com.intellij.codeInsight.hints.declarative.*
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.DumbAware
-import com.intellij.openapi.project.guessProjectDir
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.endOffset
@@ -26,9 +25,7 @@ class DotenvxEnvInlayHintsProvider : InlayHintsProvider, DumbAware {
         }
         val publicKey: String = DotenvxEncryptor.findPublicKey(file) ?: return null
         if (file.text.contains("encrypted:") || file.text.contains("DOTENV_PUBLIC_KEY")) {
-            val profileName: String? = DotenvxEncryptor.getProfileName(fileName)
-            val projectDir = file.project.guessProjectDir()?.path!!
-            val privateKey = DotenvxEncryptor.getDotenvxPrivateKey(projectDir, profileName, publicKey)
+            val privateKey = DotenvxEncryptor.getDotenvxPrivateKey(file, publicKey)
             return DotenvxEnvCollector(publicKey, privateKey)
         }
         return null

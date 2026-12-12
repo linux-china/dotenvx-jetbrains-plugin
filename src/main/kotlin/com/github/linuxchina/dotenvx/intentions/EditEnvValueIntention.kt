@@ -9,7 +9,6 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.util.Iconable
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
@@ -40,9 +39,7 @@ class EditEnvValueIntention : PsiElementBaseIntentionAction(), DumbAware, Iconab
             if (!plainValue.contains("encrypted:")) return false
             // Require DOTENV_PUBLIC_KEY in file
             val publicKey = findPublicKey(psiFile) ?: return false
-            val projectDir = psiFile.project.guessProjectDir()?.path!!
-            val profileName: String? = DotenvxEncryptor.getProfileName(fileName)
-            val privateKey = DotenvxEncryptor.getDotenvxPrivateKey(projectDir, profileName, publicKey) ?: return false
+            val privateKey = DotenvxEncryptor.getDotenvxPrivateKey(psiFile, publicKey) ?: return false
             return privateKey.isNotEmpty()
         }
         return false
@@ -55,10 +52,7 @@ class EditEnvValueIntention : PsiElementBaseIntentionAction(), DumbAware, Iconab
         val document = PsiDocumentManager.getInstance(project).getDocument(psiFile) ?: return
         val originalText = envValue.text
         var encryptedValue = originalText.trim().trim('"', '\'')
-        val projectDir = psiFile.project.guessProjectDir()?.path!!
-        val fileName = psiFile.name.lowercase()
-        val profileName: String? = DotenvxEncryptor.getProfileName(fileName)
-        val privateKey = DotenvxEncryptor.getDotenvxPrivateKey(projectDir, profileName, publicKey)!!
+        val privateKey = DotenvxEncryptor.getDotenvxPrivateKey(psiFile, publicKey) ?: return
         var plainValue = DotenvxEncryptor.decrypt(encryptedValue, privateKey)
         val keyName = envValue.parent.firstChild.text
         val dialog = KeyValueDialog(project, "Edit encrypted value", "value", keyName, plainValue)
